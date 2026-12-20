@@ -1,0 +1,440 @@
+{
+  "name": "Fluxar - WhatsApp (Evolution API)",
+  "nodes": [
+    {
+      "id": "wh",
+      "name": "Evolution: mensagem recebida",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fluxar-whatsapp",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fluxar-whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "if1",
+      "name": "É mensagem nova?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "messages.upsert",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.body.data.key.fromMe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cfg1",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        -20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "fluxarUrl",
+              "value": "https://SEU-DOMINIO-DO-FLUXAR",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "fluxarSecret",
+              "value": "MESMO_VALOR_DE_WHATSAPP_API_SECRET",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "evolutionUrl",
+              "value": "https://SUA-EVOLUTION-API",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "evolutionApiKey",
+              "value": "SUA_APIKEY_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "instance",
+              "value": "NOME_DA_INSTANCIA",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fx",
+      "name": "Fluxar: processar mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').item.json.fluxarUrl }}/api/whatsapp/message",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Configuração').item.json.fluxarSecret }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Evolution: mensagem recebida').item.json.body) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "if2",
+      "name": "Tem resposta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ev1",
+      "name": "Evolution: enviar resposta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').item.json.evolutionUrl }}/message/sendText/{{ $('Configuração').item.json.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Configuração').item.json.evolutionApiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $json.to, text: $json.reply }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "sch",
+      "name": "Todo dia às 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cfg2",
+      "name": "Configuração (alertas)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "fluxarUrl",
+              "value": "https://SEU-DOMINIO-DO-FLUXAR",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "fluxarSecret",
+              "value": "MESMO_VALOR_DE_WHATSAPP_API_SECRET",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "evolutionUrl",
+              "value": "https://SUA-EVOLUTION-API",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "evolutionApiKey",
+              "value": "SUA_APIKEY_DA_EVOLUTION",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "instance",
+              "value": "NOME_DA_INSTANCIA",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "al",
+      "name": "Fluxar: buscar alertas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuração (alertas)').item.json.fluxarUrl }}/api/whatsapp/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Configuração (alertas)').item.json.fluxarSecret }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "sp",
+      "name": "Um alerta por usuário",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "alerts",
+        "options": {}
+      }
+    },
+    {
+      "id": "ev2",
+      "name": "Evolution: enviar alerta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração (alertas)').item.json.evolutionUrl }}/message/sendText/{{ $('Configuração (alertas)').item.json.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $('Configuração (alertas)').item.json.evolutionApiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $json.to, text: $json.text }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Evolution: mensagem recebida": {
+      "main": [
+        [
+          {
+            "node": "É mensagem nova?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É mensagem nova?": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Fluxar: processar mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fluxar: processar mensagem": {
+      "main": [
+        [
+          {
+            "node": "Tem resposta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem resposta?": {
+      "main": [
+        [
+          {
+            "node": "Evolution: enviar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Todo dia às 8h": {
+      "main": [
+        [
+          {
+            "node": "Configuração (alertas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração (alertas)": {
+      "main": [
+        [
+          {
+            "node": "Fluxar: buscar alertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fluxar: buscar alertas": {
+      "main": [
+        [
+          {
+            "node": "Um alerta por usuário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Um alerta por usuário": {
+      "main": [
+        [
+          {
+            "node": "Evolution: enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {}
+}
