@@ -8,6 +8,12 @@ export interface Bank {
     color?: string;
     logoUrl?: string;
     createdAt?: Date | Timestamp;
+    /** 'pluggy' quando a conta vem de um banco conectado via Open Finance. */
+    source?: 'manual' | 'pluggy';
+    pluggyItemId?: string;
+    pluggyAccountId?: string;
+    syncedBalance?: number;
+    lastSyncedAt?: Date | Timestamp;
 }
 
 export type NewBank = Omit<Bank, 'id' | 'createdAt'>;
@@ -47,6 +53,7 @@ export const getBanks = (userId: string, callback: (banks: Bank[]) => void) => {
                 id: doc.id, 
                 ...data,
                 createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : new Date()),
+                lastSyncedAt: data.lastSyncedAt instanceof Timestamp ? data.lastSyncedAt.toDate() : undefined,
             } as Bank);
         });
         callback(banks);

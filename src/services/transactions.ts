@@ -9,6 +9,9 @@ export interface Transaction {
     description: string;
     date: Date | Timestamp;
     bankId?: string;
+    /** 'pluggy' quando a transação foi importada de um banco conectado. */
+    source?: 'manual' | 'pluggy';
+    externalId?: string;
 }
 
 export type NewTransaction = Omit<Transaction, 'id'>;

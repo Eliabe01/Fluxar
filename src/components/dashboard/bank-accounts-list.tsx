@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PlusCircle, Trash2, TrendingUp, TrendingDown, Wallet, ChevronRight, Building2 } from "lucide-react";
+import { PlusCircle, Trash2, TrendingUp, TrendingDown, Wallet, ChevronRight, Building2, RefreshCw, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AddBankDialog } from "@/components/add-bank-dialog";
@@ -11,6 +11,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { getBankInitials, getBankConfig } from "@/lib/banks-config";
+import { ConnectBankButton } from "@/components/connect-bank-button";
+import { syncBankConnection, disconnectBankConnection } from "@/services/open-finance";
+import { formatDistanceToNow } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 interface BankAccountsListProps {
   banks: Bank[];
@@ -68,12 +72,38 @@ export function BankAccountsList({ banks, bankBalances }: BankAccountsListProps)
     0
   );
 
-  const handleDeleteBank = async (e: React.MouseEvent, bankId: string) => {
+  const [syncingItem, setSyncingItem] = useState<string | null>(null);
+
+  const handleSync = async (e: React.MouseEvent, itemId: string) => {
+    e.stopPropagation();
+    setSyncingItem(itemId);
+    try {
+      const r = await syncBankConnection(itemId);
+      toast({ title: "Banco sincronizado", description: `${r.transactions} nova(s) transação(ões) importadas.` });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Erro ao sincronizar", description: err.message });
+    } finally {
+      setSyncingItem(null);
+    }
+  };
+
+  const handleDeleteBank = async (e: React.MouseEvent, bank: Bank) => {
     e.stopPropagation(); // Evita navegar ao clicar em excluir
     if (!user) return;
+    if (bank.pluggyItemId) {
+      if (!confirm("Esta conta está conectada ao banco. Desconectar e remover? Todas as contas dessa conexão param de sincronizar; as transações já importadas continuam no app.")) return;
+      try {
+        await disconnectBankConnection(bank.pluggyItemId);
+        await deleteBank(user.uid, bank.id);
+        toast({ title: "Banco desconectado e removido." });
+      } catch (err: any) {
+        toast({ variant: "destructive", title: "Erro", description: err.message || "Falha ao desconectar banco." });
+      }
+      return;
+    }
     if (!confirm("Tem certeza que deseja excluir este banco? As transações vinculadas não serão apagadas.")) return;
     try {
-      await deleteBank(user.uid, bankId);
+      await deleteBank(user.uid, bank.id);
       toast({ title: "Banco removido com sucesso." });
     } catch {
       toast({ variant: "destructive", title: "Erro", description: "Falha ao remover banco." });
@@ -96,12 +126,15 @@ export function BankAccountsList({ banks, bankBalances }: BankAccountsListProps)
             </span>
           )}
         </div>
-        <AddBankDialog>
-          <Button variant="outline" size="sm">
-            <PlusCircle className="w-4 h-4 mr-2" />
-            Adicionar Conta
-          </Button>
-        </AddBankDialog>
+        <div className="flex items-center gap-2">
+          <ConnectBankButton size="sm" />
+          <AddBankDialog>
+            <Button variant="outline" size="sm">
+              <PlusCircle className="w-4 h-4 mr-2" />
+              Adicionar Conta
+            </Button>
+          </AddBankDialog>
+        </div>
       </div>
 
       {/* Estado vazio */}
@@ -110,13 +143,16 @@ export function BankAccountsList({ banks, bankBalances }: BankAccountsListProps)
           <CardContent className="flex flex-col items-center justify-center p-8 text-center text-muted-foreground gap-2">
             <Building2 className="w-10 h-10 opacity-30" />
             <p className="font-medium">Nenhuma conta cadastrada</p>
-            <p className="text-sm">Adicione seus bancos ou carteiras para acompanhar o saldo de cada um.</p>
-            <AddBankDialog>
-              <Button variant="outline" size="sm" className="mt-2">
-                <PlusCircle className="w-4 h-4 mr-2" />
-                Adicionar primeira conta
-              </Button>
-            </AddBankDialog>
+            <p className="text-sm">Conecte seu banco para importar saldo e transações automaticamente, ou cadastre uma conta manualmente.</p>
+            <div className="flex flex-wrap justify-center gap-2 mt-2">
+              <ConnectBankButton size="sm" />
+              <AddBankDialog>
+                <Button variant="outline" size="sm">
+                  <PlusCircle className="w-4 h-4 mr-2" />
+                  Adicionar manualmente
+                </Button>
+              </AddBankDialog>
+            </div>
           </CardContent>
         </Card>
       ) : (
@@ -151,11 +187,23 @@ export function BankAccountsList({ banks, bankBalances }: BankAccountsListProps)
                       </h3>
                     </div>
                     <div className="flex items-center gap-1">
+                      {bank.pluggyItemId && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Sincronizar agora"
+                          disabled={syncingItem === bank.pluggyItemId}
+                          onClick={(e) => handleSync(e, bank.pluggyItemId!)}
+                        >
+                          <RefreshCw className={cn("h-3.5 w-3.5", syncingItem === bank.pluggyItemId && "animate-spin")} />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
-                        onClick={(e) => handleDeleteBank(e, bank.id)}
+                        onClick={(e) => handleDeleteBank(e, bank)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -169,16 +217,25 @@ export function BankAccountsList({ banks, bankBalances }: BankAccountsListProps)
                   </p>
 
                   {/* Variação */}
-                  {diff !== 0 && (
+                  {!bank.pluggyItemId && diff !== 0 && (
                     <div className={cn("flex items-center gap-1 mt-1 text-xs", diff > 0 ? "text-emerald-600" : "text-destructive")}>
                       {diff > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
                       <span>{diff > 0 ? "+" : ""}{formatCurrency(diff)}</span>
                     </div>
                   )}
 
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Inicial: {formatCurrency(bank.initialBalance || 0)}
-                  </p>
+                  {bank.pluggyItemId ? (
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                      <Link2 className="w-3 h-3 text-emerald-600" />
+                      Conectado
+                      {bank.lastSyncedAt instanceof Date &&
+                        ` · atualizado ${formatDistanceToNow(bank.lastSyncedAt, { addSuffix: true, locale: ptBR })}`}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Inicial: {formatCurrency(bank.initialBalance || 0)}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
