@@ -8,6 +8,7 @@ import { ResetDataCard } from "@/components/settings/reset-data-card";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { GamificationCard } from "@/components/settings/gamification-card";
 import { SubscriptionCard } from "@/components/settings/subscription-card";
+import { WhatsAppCard } from "@/components/settings/whatsapp-card";
 
 export default function SettingsPage() {
   return (
@@ -20,9 +21,10 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 max-w-lg">
+        <TabsList className="grid w-full grid-cols-5 max-w-2xl">
           <TabsTrigger value="profile">Perfil</TabsTrigger>
           <TabsTrigger value="subscription">Assinatura</TabsTrigger>
+          <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
           <TabsTrigger value="password">
             Senha
           </TabsTrigger>
@@ -47,6 +49,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="subscription">
            <SubscriptionCard />
+        </TabsContent>
+        <TabsContent value="whatsapp">
+          <WhatsAppCard />
         </TabsContent>
         <TabsContent value="password">
           <Card>
