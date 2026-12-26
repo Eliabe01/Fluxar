@@ -10,6 +10,7 @@ import { Lightbulb, Loader2, Sparkles, ThumbsUp, AlertTriangle, Wallet, PieChart
 import { getTransactionsForPeriod, type Transaction } from '@/services/transactions';
 import { getBudgets, type Budget } from '@/services/budgets';
 import { analyzeFinances, type FinancialAnalysisOutput } from '@/actions/analyze-finances';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Label } from '@/components/ui/label';
@@ -110,7 +111,7 @@ export default function AnalysisPage() {
           investmentKnowledge: investmentKnowledge as 'beginner' | 'intermediate' | 'advanced'
       }
 
-      const result = await analyzeFinances({ transactions: simplifiedTransactions, budgets, userProfile });
+      const result = await analyzeFinances(await getIdTokenOrThrow(), { transactions: simplifiedTransactions, budgets, userProfile });
       
       if (result.success) {
         setAnalysis(result.data);

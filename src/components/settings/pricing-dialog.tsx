@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Check, Loader2 } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { changeSubscriptionPlan } from '@/ai/flows/subscription-management-flow';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 
 type PlanName = 'bronze' | 'prata' | 'ouro';
 
@@ -74,6 +75,7 @@ export function PricingDialog({ open, onOpenChange, currentPlan, subscriptionId 
     setLoadingPlan(newPlan);
     try {
       await changeSubscriptionPlan({
+        idToken: await getIdTokenOrThrow(),
         subscriptionId,
         newPriceId,
       });

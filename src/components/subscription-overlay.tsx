@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from './ui/button';
 import { AlertTriangle } from 'lucide-react';
 import { createCustomerPortalSession } from '@/ai/flows/customer-portal-flow';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 
@@ -36,8 +37,7 @@ export function SubscriptionOverlay() {
     setIsManaging(true);
     try {
       const { portalUrl } = await createCustomerPortalSession({
-        userId: user.uid,
-        userEmail: user.email,
+        idToken: await getIdTokenOrThrow(),
       });
       router.push(portalUrl);
     } catch (error) {

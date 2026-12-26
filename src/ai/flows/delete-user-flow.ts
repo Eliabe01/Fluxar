@@ -10,6 +10,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { auth as adminAuth, db as adminDb } from '@/lib/firebase-admin';
 import type Stripe from 'stripe';
+import { requireUser } from '@/lib/server-auth';
 
 const getStripeInstance = async () => {
     const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -76,8 +77,10 @@ const DeleteUserOutputSchema = z.object({
 export type DeleteUserOutput = z.infer<typeof DeleteUserOutputSchema>;
 
 
-export async function deleteUserAccount(input: DeleteUserInput): Promise<DeleteUserOutput> {
-  return deleteUserAccountFlow(input);
+// O usuário só pode excluir a própria conta: o uid vem do token verificado.
+export async function deleteUserAccount(input: { idToken: string }): Promise<DeleteUserOutput> {
+  const { uid } = await requireUser(input.idToken);
+  return deleteUserAccountFlow({ userId: uid });
 }
 
 const deleteUserAccountFlow = ai.defineFlow(

@@ -1,5 +1,4 @@
 
-'use server';
 /**
  * @fileOverview Processa eventos de webhook do Stripe para gerenciar assinaturas.
  *

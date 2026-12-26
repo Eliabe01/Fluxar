@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { activatePixPlan } from '@/actions/activate-plan';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 import { FullScreenLoader } from '@/components/full-screen-loader';
 
 
@@ -36,7 +37,7 @@ export default function AdminPage() {
     }
     setLoading(true);
     try {
-      const result = await activatePixPlan({ userId: targetUserId, plan });
+      const result = await activatePixPlan({ idToken: await getIdTokenOrThrow(), userId: targetUserId, plan });
       if (result.success) {
         toast({
           title: 'Sucesso!',

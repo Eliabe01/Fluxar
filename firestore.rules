@@ -17,11 +17,24 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.token.admin == true;
     }
 
-    // A regra principal para a coleção de usuários
-    match /users/{userId}/{documents=**} {
-      // Admins podem ler e escrever em qualquer documento de qualquer usuário.
-      // Usuários normais só podem ler e escrever em seus próprios documentos.
-      allow read, write: if isAdmin() || isOwner(userId);
+    // Documento principal do usuário (plano, stripeCustomerId, isAdmin...).
+    // Só o servidor (Admin SDK) grava aqui; o dono apenas lê.
+    match /users/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if isAdmin();
+    }
+
+    // Assinaturas: gravadas só pelo servidor (webhook do Stripe e ações de admin).
+    // Se o cliente pudesse gravar, qualquer usuário criaria uma assinatura "active".
+    match /users/{userId}/subscriptions/{subscriptionId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if isAdmin();
+    }
+
+    // Demais dados do usuário (transações, bancos, sonhos...).
+    match /users/{userId}/{collectionName}/{rest=**} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if isAdmin() || (isOwner(userId) && collectionName != 'subscriptions');
     }
   }
 }

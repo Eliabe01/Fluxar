@@ -10,6 +10,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import type Stripe from 'stripe';
 import { findOrCreateStripeCustomerId } from '@/services/subscriptions';
+import { requireUser } from '@/lib/server-auth';
 
 const CustomerPortalInputSchema = z.object({
   userId: z.string().describe('O ID do usuário do Firebase.'),
@@ -29,8 +30,10 @@ const getStripeInstance = async () => {
     return new Stripe(secretKey);
 };
 
-export async function createCustomerPortalSession(input: CustomerPortalInput): Promise<CustomerPortalOutput> {
-  return createCustomerPortalFlow(input);
+export async function createCustomerPortalSession(input: { idToken: string }): Promise<CustomerPortalOutput> {
+  const { uid, email } = await requireUser(input.idToken);
+  if (!email) throw new Error('A conta não tem e-mail cadastrado.');
+  return createCustomerPortalFlow({ userId: uid, userEmail: email });
 }
 
 const createCustomerPortalFlow = ai.defineFlow(

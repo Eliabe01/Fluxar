@@ -10,6 +10,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import type Stripe from 'stripe';
 import { findOrCreateStripeCustomerId } from '@/services/subscriptions';
+import { requireUser } from '@/lib/server-auth';
 
 const SubscriptionCheckoutInputSchema = z.object({
   plan: z.enum(['bronze', 'prata', 'ouro']).describe('O plano selecionado pelo usuário.'),
@@ -38,8 +39,17 @@ const getStripeInstance = async () => {
     });
 }
 
-export async function createSubscriptionCheckout(input: SubscriptionCheckoutInput): Promise<SubscriptionCheckoutOutput> {
-  return createSubscriptionCheckoutFlow(input);
+export async function createSubscriptionCheckout(
+  input: { idToken: string } & Pick<SubscriptionCheckoutInput, 'plan' | 'collectionMethod'>
+): Promise<SubscriptionCheckoutOutput> {
+  const { uid, email } = await requireUser(input.idToken);
+  if (!email) throw new Error('A conta não tem e-mail cadastrado.');
+  return createSubscriptionCheckoutFlow({
+    plan: input.plan,
+    collectionMethod: input.collectionMethod,
+    userId: uid,
+    userEmail: email,
+  });
 }
 
 

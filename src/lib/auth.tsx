@@ -168,7 +168,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
         throw new Error("Usuário não autenticado.");
     }
-    await resetUserDataAction(user.uid);
+    if (!auth.currentUser) throw new Error("Usuário não autenticado.");
+    await resetUserDataAction(await auth.currentUser.getIdToken());
   };
   
   const reauthenticate = async (password: string) => {

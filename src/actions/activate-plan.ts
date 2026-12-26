@@ -3,10 +3,18 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { addDays } from 'date-fns';
 import { db as adminDb, auth as adminAuth } from '@/lib/firebase-admin';
+import { requireAdmin } from '@/lib/server-auth';
 
-export async function activatePixPlan(input: { plan: 'bronze' | 'prata' | 'ouro'; userId: string }): Promise<{ success: boolean; message: string }> {
+const PLANS = ['bronze', 'prata', 'ouro'] as const;
+
+// Só administradores (custom claim `admin`) podem conceder planos.
+export async function activatePixPlan(input: { idToken: string; plan: 'bronze' | 'prata' | 'ouro'; userId: string }): Promise<{ success: boolean; message: string }> {
     const { plan, userId } = input;
     try {
+        await requireAdmin(input.idToken);
+        if (!PLANS.includes(plan) || !userId) {
+            return { success: false, message: 'Plano ou usuário inválido.' };
+        }
         const endDate = addDays(new Date(), 30);
         const subscriptionId = `pix-${Date.now()}`;
         const priceIdKey = `STRIPE_PIX_PRICE_ID_${plan.toUpperCase()}` as keyof NodeJS.ProcessEnv;
