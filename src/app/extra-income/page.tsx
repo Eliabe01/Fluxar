@@ -34,7 +34,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Timestamp } from "firebase/firestore";
 
 export default function ExtraIncomePage() {
   const { user } = useAuth();
@@ -81,9 +80,6 @@ export default function ExtraIncomePage() {
   
   const formatDate = (date: any) => {
     if (!date) return '';
-    if (date instanceof Timestamp) {
-      return date.toDate().toLocaleDateString('pt-BR');
-    }
     return new Date(date).toLocaleDateString('pt-BR');
   };
 

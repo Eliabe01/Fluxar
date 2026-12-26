@@ -9,8 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddDreamDialog } from "@/components/add-dream-dialog";
 import { ContributeToDreamDialog } from "@/components/contribute-dream-dialog";
-import { getDreams, type Dream } from '@/services/dreams';
-import { deleteDream } from '@/actions/dreams';
+import { deleteDream, getDreams, type Dream } from '@/services/dreams';
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -55,10 +54,10 @@ export default function DreamsPage() {
     return () => unsubscribe();
   }, [user]);
 
-  const handleDelete = async (dreamId: string) => {
+  const handleDelete = async (dream: Dream) => {
     if (!user) return;
     try {
-      await deleteDream(dreamId);
+      await deleteDream(user.uid, dream);
       toast({
         title: "Sucesso!",
         description: "Sonho removido com sucesso.",
@@ -127,9 +126,9 @@ export default function DreamsPage() {
                     <Image
                       src={dream.imageURL}
                       alt={dream.title}
-                      layout="fill"
-                      objectFit="cover"
-                      className="rounded-t-2xl opacity-90 group-hover:opacity-100 transition-opacity"
+                      fill
+                      unoptimized
+                      className="object-cover rounded-t-2xl opacity-90 group-hover:opacity-100 transition-opacity"
                       data-ai-hint="dream goal"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
@@ -156,14 +155,14 @@ export default function DreamsPage() {
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
                                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                        <AlertDialogAction className="bg-destructive hover:bg-destructive/90 rounded-full" onClick={() => handleDelete(dream.id)}>Excluir</AlertDialogAction>
+                                        <AlertDialogAction className="bg-destructive hover:bg-destructive/90 rounded-full" onClick={() => handleDelete(dream)}>Excluir</AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
                         </div>
                      </CardTitle>
                      <CardDescription className="mt-2 font-medium">
-                        Meta: {format(new Date(dream.dueDate.toDate()), "dd 'de' MMM, yyyy", { locale: ptBR })}
+                        Meta: {format(dream.dueDate, "dd 'de' MMM, yyyy", { locale: ptBR })}
                      </CardDescription>
                    </div>
                 </CardHeader>

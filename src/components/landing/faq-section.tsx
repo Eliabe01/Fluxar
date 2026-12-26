@@ -8,18 +8,6 @@ import {
 
 const faqs = [
   {
-    question: "Preciso de cartão de crédito para testar?",
-    answer: "Não! O teste de 7 dias é totalmente gratuito e não exige dados de pagamento. Você pode explorar todas as funcionalidades do plano Prata sem compromisso.",
-  },
-  {
-    question: "Posso cancelar depois do teste grátis?",
-    answer: "Sim, você pode cancelar a qualquer momento, inclusive durante o período de teste. Se não cancelar, a assinatura será ativada ao final dos 7 dias.",
-  },
-  {
-    question: "Quais formas de pagamento vocês aceitam?",
-    answer: "Aceitamos cartão de crédito (principais bandeiras), Pix e boleto bancário. Você pode escolher a melhor opção para você ao final do seu teste.",
-  },
-  {
     question: "Meus dados financeiros estão seguros?",
     answer: "Sim. A segurança é nossa prioridade. Todos os seus dados são criptografados e armazenados de forma segura, seguindo as melhores práticas do mercado.",
   },

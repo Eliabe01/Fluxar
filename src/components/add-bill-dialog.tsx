@@ -35,7 +35,6 @@ import { format } from "date-fns";
 import { useToast } from '@/hooks/use-toast';
 import { addBill, updateBill, type Bill, type NewBill } from '@/services/bills';
 import { useAuth } from '@/lib/auth';
-import { Timestamp } from 'firebase/firestore';
 
 const billFormSchema = z.object({
   description: z.string().min(2, {
@@ -77,10 +76,10 @@ export function AddBillDialog({ children, bill }: AddBillDialogProps) {
             form.reset({
                 description: bill.description,
                 value: bill.value,
-                dueDate: bill.dueDate instanceof Timestamp ? bill.dueDate.toDate() : new Date(bill.dueDate),
+                dueDate: bill.dueDate,
                 barcode: bill.barcode,
                 recurrent: bill.recurrent,
-                recurrenceEndDate: bill.recurrenceEndDate instanceof Timestamp ? bill.recurrenceEndDate.toDate() : (bill.recurrenceEndDate ? new Date(bill.recurrenceEndDate) : undefined),
+                recurrenceEndDate: bill.recurrenceEndDate,
             });
         } else {
             form.reset({

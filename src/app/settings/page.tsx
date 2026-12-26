@@ -7,7 +7,6 @@ import { PasswordSettingsForm } from "@/components/settings/password-form";
 import { ResetDataCard } from "@/components/settings/reset-data-card";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { GamificationCard } from "@/components/settings/gamification-card";
-import { SubscriptionCard } from "@/components/settings/subscription-card";
 
 export default function SettingsPage() {
   return (
@@ -20,9 +19,8 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 max-w-lg">
+        <TabsList className="grid w-full grid-cols-3 max-w-lg">
           <TabsTrigger value="profile">Perfil</TabsTrigger>
-          <TabsTrigger value="subscription">Assinatura</TabsTrigger>
           <TabsTrigger value="password">
             Senha
           </TabsTrigger>
@@ -44,9 +42,6 @@ export default function SettingsPage() {
               <ProfileSettingsForm />
             </Card>
           </div>
-        </TabsContent>
-        <TabsContent value="subscription">
-           <SubscriptionCard />
         </TabsContent>
         <TabsContent value="password">
           <Card>

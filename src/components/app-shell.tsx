@@ -8,7 +8,7 @@ import { FullScreenLoader } from './full-screen-loader';
 import React, { useEffect } from 'react';
 import { SidebarProvider } from './ui/sidebar';
 
-const publicPages = ['/', '/login', '/signup'];
+const publicPages = ['/', '/login', '/signup', '/reset-password'];
 const loggedInRedirectPages = ['/login', '/signup'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -33,8 +33,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <FullScreenLoader />;
   }
   
-  // A landing page (/) é sempre pública
-  if (pathname === '/') {
+  // Sem menu: a landing page é sempre pública, e a redefinição de senha abre já com sessão.
+  if (pathname === '/' || pathname === '/reset-password') {
       return <>{children}</>;
   }
 

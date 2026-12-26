@@ -73,7 +73,8 @@ export default function BillsPage() {
 
     for (const bill of billsToPay) {
       try {
-        await payBill(user.uid, bill);
+        const paid = await payBill(user.uid, bill);
+        if (!paid) continue;
         toast({
           title: "Pagamento Agendado Processado",
           description: `O boleto "${bill.description}" foi pago automaticamente.`,

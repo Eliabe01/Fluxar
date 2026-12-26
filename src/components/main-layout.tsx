@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/sidebar";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { UserNav } from "@/components/user-nav";
-import { SubscriptionOverlay } from "./subscription-overlay";
 
 function FluxarLogo({ className }: { className?: string }) {
     return (
@@ -66,7 +65,6 @@ const pageTitles: { [key: string]: string } = {
   '/invest': 'Investimentos',
   '/analysis': 'Análise Financeira',
   '/settings': 'Configurações',
-  '/admin': 'Administração',
 };
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
@@ -96,7 +94,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           <UserNav />
         </header>
         <main className="relative flex-1 p-4 md:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-            <SubscriptionOverlay />
             {children}
         </main>
       </SidebarInset>

@@ -40,7 +40,6 @@ import { useToast } from '@/hooks/use-toast';
 import { addInstallment, updateInstallment, type NewInstallment, type Installment, type InstallmentUpdate } from '@/services/installments';
 import { getCreditCards, type CreditCard } from '@/services/credit-cards';
 import { useAuth } from '@/lib/auth';
-import { Timestamp } from 'firebase/firestore';
 import { AddCreditCardDialog } from './add-credit-card-dialog';
 
 const installmentFormSchema = z.object({
@@ -117,7 +116,7 @@ export function AddInstallmentDialog({ children, installment }: AddInstallmentDi
             installmentsTotal: installment.installmentsTotal,
             installmentsPaid: installment.installmentsPaid,
             category: installment.category,
-            purchaseDate: installment.purchaseDate instanceof Timestamp ? installment.purchaseDate.toDate() : new Date(installment.purchaseDate as any),
+            purchaseDate: installment.purchaseDate,
             cardId: installment.cardId,
         });
     } else if (open) {

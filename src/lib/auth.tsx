@@ -1,196 +1,143 @@
-
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  onIdTokenChanged, 
-  User, 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword, 
-  signOut as firebaseSignOut,
-  updateProfile,
-  updatePassword,
-  sendPasswordResetEmail,
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-} from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
-import { collection, onSnapshot, Timestamp, query, where, limit } from 'firebase/firestore';
+import type { User } from '@supabase/supabase-js';
+import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { updateUserStreak } from '@/services/gamification';
 import { initializeOnboardingTasks } from '@/services/onboarding';
-import { resetUserData as resetUserDataAction } from '@/actions/account';
+import { resetMyData } from '@/services/account';
 
-export type AppUser = User & {
-    isAdmin?: boolean;
-    plan?: string;
-    status?: SubscriptionStatus;
-};
-
-export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'none';
-
-export interface UserSubscription {
-    id: string;
-    priceId: string;
-    status: SubscriptionStatus;
-    collectionMethod: 'charge_automatically' | 'send_invoice';
-    current_period_end: Timestamp;
-    cancel_at_period_end: boolean;
+export interface AppUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
 }
-
-export interface UserSubscriptionData {
-  email?: string;
-  stripeCustomerId?: string;
-}
-
 
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
-  subscription: UserSubscription | null;
-  signIn: (email:string, password:string) => Promise<any>;
-  signUp: typeof createUserWithEmailAndPassword;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
-  updateUserProfile: (data: { displayName?: string | null; }) => Promise<void>;
+  updateUserProfile: (data: { displayName: string }) => Promise<void>;
   updateUserPassword: (currentPassword: string, newPassword: string) => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
+  /** Define a senha de quem abriu o link de recuperação. */
+  setNewPassword: (newPassword: string) => Promise<void>;
   resetUserData: () => Promise<void>;
   reauthenticate: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const toAppUser = (user: User): AppUser => ({
+  uid: user.id,
+  email: user.email ?? null,
+  displayName: user.user_metadata.display_name ?? null,
+  photoURL: user.user_metadata.avatar_url ?? null,
+});
+
+const isSameUser = (a: AppUser | null, b: AppUser | null) =>
+  a?.uid === b?.uid && a?.email === b?.email && a?.displayName === b?.displayName && a?.photoURL === b?.photoURL;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscription, setSubscription] = useState<UserSubscription | null>(null);
+  const uid = user?.uid;
 
   useEffect(() => {
-    const unsubscribeAuth = onIdTokenChanged(auth, async (authUser) => {
-      setLoading(true);
-      if (authUser) {
-        await Promise.all([
-          updateUserStreak(authUser.uid),
-          initializeOnboardingTasks(authUser.uid)
-        ]);
-        const tokenResult = await authUser.getIdTokenResult(true);
-        const userWithClaims: AppUser = {
-            ...authUser,
-            isAdmin: !!tokenResult.claims.admin,
-            plan: (tokenResult.claims.plan as string) || 'none',
-            status: (tokenResult.claims.status as SubscriptionStatus) || 'none',
-        };
-        setUser(userWithClaims);
-      } else {
-        setUser(null);
-        setSubscription(null);
-      }
+    if (!isSupabaseConfigured) return;
+    const { data } = getSupabase().auth.onAuthStateChange((_event, session) => {
+      const next = session ? toAppUser(session.user) : null;
+      // O evento repete a cada volta para a aba. Manter o mesmo objeto evita recarregar as telas.
+      setUser((current) => (isSameUser(current, next) ? current : next));
       setLoading(false);
     });
-
-    return () => unsubscribeAuth();
+    return () => data.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (!user) {
-        setLoading(false);
-        return;
-    }
-
-    const subscriptionsRef = collection(db, 'users', user.uid, 'subscriptions');
-    const q = query(subscriptionsRef, where('status', 'in', ['active', 'trialing', 'past_due']), limit(1));
-
-    const unsubscribeSnapshot = onSnapshot(q, async (snapshot) => {
-        if (!snapshot.empty) {
-            const subDoc = snapshot.docs[0];
-            const subData = subDoc.data() as Omit<UserSubscription, 'id'>;
-            const sub = { id: subDoc.id, ...subData };
-            setSubscription(sub);
-
-            // Se o status no Firestore for diferente do que temos nas claims, forçamos um refresh do token
-            // para garantir que o cliente tenha as informações mais recentes.
-            if (auth.currentUser && user.status !== sub.status) {
-                console.log("Forcing token refresh due to status mismatch.");
-                await auth.currentUser.getIdToken(true);
-            }
-        } else {
-            setSubscription(null);
-        }
-        setLoading(false);
-    }, (error) => {
-        console.error("Error fetching subscription: ", error);
-        setLoading(false);
+    if (!uid) return;
+    Promise.all([updateUserStreak(uid), initializeOnboardingTasks(uid)]).catch((error) => {
+      console.error('Erro ao preparar os dados do usuário:', error);
     });
+  }, [uid]);
 
-    return () => unsubscribeSnapshot();
-}, [user]);
-  
-  const handleSignIn = async (email:string, password:string) => {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      return userCredential;
-  }
+  const signIn = async (email: string, password: string) => {
+    const { error } = await getSupabase().auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  };
 
-  const signOut = () => firebaseSignOut(auth);
+  const signUp = async (email: string, password: string) => {
+    const { data, error } = await getSupabase().auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    if (error) throw error;
+    return { needsConfirmation: !data.session };
+  };
 
-  const updateUserProfile = async (data: { displayName?: string | null; }) => {
-    if (auth.currentUser) {
-        await updateProfile(auth.currentUser, data);
-        await auth.currentUser.reload();
-        
-        const tokenResult = await auth.currentUser.getIdTokenResult(true);
-        const updatedUser: AppUser = {
-             ...auth.currentUser,
-            isAdmin: !!tokenResult.claims.admin,
-            plan: tokenResult.claims.plan as string || 'none',
-            status: tokenResult.claims.status as SubscriptionStatus || 'none',
-         };
-        setUser(updatedUser);
+  const signOut = async () => {
+    // "local" encerra a sessão deste aparelho mesmo se a conta acabou de ser apagada.
+    await getSupabase().auth.signOut({ scope: 'local' });
+  };
 
-    } else {
-        throw new Error("Usuário não encontrado para atualizar o perfil.");
-    }
+  const updateUserProfile = async ({ displayName }: { displayName: string }) => {
+    const { error } = await getSupabase().auth.updateUser({ data: { display_name: displayName } });
+    if (error) throw error;
+  };
+
+  const reauthenticate = async (password: string) => {
+    if (!user?.email) throw new Error("Usuário não autenticado.");
+    await signIn(user.email, password);
+  };
+
+  const setNewPassword = async (newPassword: string) => {
+    const { error } = await getSupabase().auth.updateUser({ password: newPassword });
+    if (error) throw error;
   };
 
   const updateUserPassword = async (currentPassword: string, newPassword: string) => {
-    if (!auth.currentUser || !auth.currentUser.email) {
-      throw new Error("Usuário não autenticado.");
-    }
-    const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
-    
-    await reauthenticateWithCredential(auth.currentUser, credential);
-    await updatePassword(auth.currentUser, newPassword);
-  };
-  
-  const handleSendPasswordResetEmail = async (email: string) => {
-    await sendPasswordResetEmail(auth, email);
+    await reauthenticate(currentPassword);
+    await setNewPassword(newPassword);
   };
 
-  const handleResetUserData = async () => {
-    if (!user) {
-        throw new Error("Usuário não autenticado.");
-    }
-    await resetUserDataAction(user.uid);
-  };
-  
-  const reauthenticate = async (password: string) => {
-    if (!auth.currentUser || !auth.currentUser.email) {
-      throw new Error("Usuário não autenticado para reautenticação.");
-    }
-    const credential = EmailAuthProvider.credential(auth.currentUser.email, password);
-    await reauthenticateWithCredential(auth.currentUser, credential);
+  const sendPasswordResetEmail = async (email: string) => {
+    const { error } = await getSupabase().auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
   };
 
+  const resetUserData = async () => {
+    if (!user) throw new Error("Usuário não autenticado.");
+    await resetMyData(user.uid);
+  };
 
-  const value = {
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6 text-center">
+        <p className="max-w-md">
+          O Supabase ainda não está configurado. Defina <code>NEXT_PUBLIC_SUPABASE_URL</code> e{' '}
+          <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> e publique o app de novo.
+        </p>
+      </main>
+    );
+  }
+
+  const value: AuthContextType = {
     user,
     loading,
-    subscription,
-    signIn: handleSignIn,
-    signUp: (email, password) => createUserWithEmailAndPassword(auth, email, password),
+    signIn,
+    signUp,
     signOut,
     updateUserProfile,
     updateUserPassword,
-    sendPasswordResetEmail: handleSendPasswordResetEmail,
-    resetUserData: handleResetUserData,
+    sendPasswordResetEmail,
+    setNewPassword,
+    resetUserData,
     reauthenticate,
   };
 

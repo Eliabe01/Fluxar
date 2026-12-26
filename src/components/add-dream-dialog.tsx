@@ -30,10 +30,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { Calendar as CalendarIcon, Loader2, Upload } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from '@/hooks/use-toast';
-import { addDream, updateDream } from '@/actions/dreams';
-import type { Dream } from '@/services/dreams';
+import { addDream, updateDream, type Dream } from '@/services/dreams';
 import { useAuth } from '@/lib/auth';
-import { Timestamp } from 'firebase/firestore';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -82,7 +80,7 @@ export function AddDreamDialog({ children, dream }: AddDreamDialogProps) {
         form.reset({
           title: dream.title,
           targetAmount: dream.targetAmount,
-          dueDate: dream.dueDate instanceof Timestamp ? dream.dueDate.toDate() : new Date(dream.dueDate),
+          dueDate: dream.dueDate,
         });
         setPreview(dream.imageURL);
       } else {
@@ -110,21 +108,15 @@ export function AddDreamDialog({ children, dream }: AddDreamDialogProps) {
     }
     setIsSaving(true);
     
-    const formData = new FormData();
-    formData.append('title', data.title);
-    formData.append('targetAmount', data.targetAmount.toString());
-    formData.append('dueDate', data.dueDate.toISOString());
-    if (data.imageFile && data.imageFile[0]) {
-        formData.append('imageFile', data.imageFile[0]);
-    }
+    const input = { title: data.title, targetAmount: data.targetAmount, dueDate: data.dueDate };
+    const image: File | undefined = data.imageFile?.[0];
 
     try {
       if (isEditing && dream) {
-        formData.append('dreamId', dream.id);
-        await updateDream(formData);
+        await updateDream(user.uid, dream, input, image);
         toast({ title: "Sucesso!", description: "Sonho atualizado." });
-      } else {
-        await addDream(formData);
+      } else if (image) {
+        await addDream(user.uid, input, image);
         toast({ title: "Sucesso!", description: "Sonho adicionado." });
       }
       form.reset();

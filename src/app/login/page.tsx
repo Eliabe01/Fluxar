@@ -43,7 +43,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signIn(data.email, data.password);
-      router.push('/');
+      router.push('/dashboard');
     } catch (error) {
       toast({
         variant: "destructive",

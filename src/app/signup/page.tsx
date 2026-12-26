@@ -41,8 +41,16 @@ export default function SignupPage() {
   const onSubmit = async (data: SignupFormValues) => {
     setLoading(true);
     try {
-      await signUp(data.email, data.password);
-      router.push('/');
+      const { needsConfirmation } = await signUp(data.email, data.password);
+      if (needsConfirmation) {
+        toast({
+          title: "Confirme seu e-mail",
+          description: "Enviamos um link de confirmação. Abra-o para ativar a conta.",
+        });
+        router.push('/login');
+      } else {
+        router.push('/dashboard');
+      }
     } catch (error) {
       toast({
         variant: "destructive",

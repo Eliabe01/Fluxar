@@ -18,9 +18,7 @@ import {
 } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/lib/auth";
-import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, Timestamp } from "firebase/firestore";
-import type { Transaction } from "@/services/transactions";
+import { getTransactionsForPeriod } from "@/services/transactions";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
@@ -47,11 +45,12 @@ export function FinancialReportChart() {
       return;
     }
 
-    const q = query(collection(db, "users", user.uid, "transactions"));
-    
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    const unsubscribe = getTransactionsForPeriod(user.uid, start, end, (transactions) => {
       const monthlyData: { [key: string]: { month: string, income: number, outcome: number } } = {};
-      const now = new Date();
       for (let i = 5; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const monthKey = `${d.getFullYear()}-${d.getMonth()}`;
@@ -59,11 +58,8 @@ export function FinancialReportChart() {
         monthlyData[monthKey] = { month: monthName, income: 0, outcome: 0 };
       }
 
-      querySnapshot.forEach((doc) => {
-        const transaction = doc.data() as Transaction;
-        const transactionDate = transaction.date instanceof Timestamp 
-          ? transaction.date.toDate() 
-          : new Date(transaction.date);
+      transactions.forEach((transaction) => {
+        const transactionDate = transaction.date;
         
         const monthKey = `${transactionDate.getFullYear()}-${transactionDate.getMonth()}`;
 
@@ -77,9 +73,6 @@ export function FinancialReportChart() {
       });
       
       setChartData(Object.values(monthlyData));
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching chart data: ", error);
       setLoading(false);
     });
 
