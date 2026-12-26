@@ -111,7 +111,7 @@ export default function InstallmentsPage() {
     if (!user || card.totalDue <= 0) return;
     setIsPaying(card.id);
     try {
-        await payCardInvoice(user.uid, card.id, card.name, card.totalDue, currentMonth);
+        await payCardInvoice(user.uid, card.id, currentMonth);
         toast({
             title: "Sucesso!",
             description: `Fatura do cartão ${card.name} paga com sucesso.`,

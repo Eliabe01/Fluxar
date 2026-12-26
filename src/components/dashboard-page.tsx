@@ -10,9 +10,7 @@ import { RecentTransactions } from "./dashboard/recent-transactions";
 import { AddTransactionDialog } from "@/components/add-transaction-dialog";
 import { BankAccountsList } from "./dashboard/bank-accounts-list";
 import { useAuth } from "@/lib/auth";
-import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, Timestamp } from "firebase/firestore";
-import type { Transaction } from "@/services/transactions";
+import { getTransactions } from "@/services/transactions";
 import { getBanks, type Bank } from "@/services/banks";
 import { cn } from "@/lib/utils";
 
@@ -52,11 +50,7 @@ export function DashboardPage() {
     }
 
     setLoading(true);
-    const q = query(collection(db, "users", user.uid, "transactions"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (querySnapshot) => {
+    const unsubscribe = getTransactions(user.uid, (transactions) => {
         let totalIncome = 0;
         let totalExpenses = 0;
         let currentMonthIncome = 0;
@@ -75,12 +69,8 @@ export function DashboardPage() {
         const currentMonth = now.getMonth();
         const currentYear = now.getFullYear();
 
-        querySnapshot.forEach((doc) => {
-          const transaction = doc.data() as Transaction;
-          const transactionDate =
-            transaction.date instanceof Timestamp
-              ? transaction.date.toDate()
-              : new Date(transaction.date);
+        transactions.forEach((transaction) => {
+          const transactionDate = transaction.date;
 
           if (transaction.type === "income") {
             totalIncome += transaction.amount;
@@ -116,12 +106,7 @@ export function DashboardPage() {
         setMonthlyIncome(currentMonthIncome);
         setMonthlyExpenses(currentMonthExpenses);
         setLoading(false);
-      },
-      (error) => {
-        console.error("Error fetching financial data: ", error);
-        setLoading(false);
-      }
-    );
+    });
 
     return () => unsubscribe();
   }, [user, banks]);

@@ -127,14 +127,13 @@ export function AddTransactionDialog({ children }: { children: React.ReactNode }
     }
     setIsSaving(true);
     try {
-      // Remove bankId se não foi selecionado (Firestore não aceita undefined)
       const transactionData: NewTransaction = {
         type: data.type,
         amount: data.amount,
         category: data.category,
         date: data.date,
         description: data.description,
-        ...(data.bankId ? { bankId: data.bankId } : {}),
+        bankId: data.bankId || undefined,
       };
       await addTransaction(user.uid, transactionData);
       toast({

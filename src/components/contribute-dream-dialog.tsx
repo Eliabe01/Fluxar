@@ -26,8 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
-import { contributeToDream } from '@/actions/dreams';
-import type { Dream } from '@/services/dreams';
+import { contributeToDream, type Dream } from '@/services/dreams';
 import { useAuth } from '@/lib/auth';
 
 const contributeSchema = (maxAmount: number) => z.object({

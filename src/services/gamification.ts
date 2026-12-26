@@ -1,67 +1,36 @@
-
-import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { fromRow, toRow } from '@/lib/db';
+import { getSupabase } from '@/lib/supabase';
 import { isSameDay, subDays } from 'date-fns';
 
 export interface UserGamification {
     streakDays: number;
     level: number;
-    badges: string[];
-    lastUpdated: Timestamp;
+    lastUpdated: Date;
 }
 
-const getGamificationDocRef = (userId: string) => {
-    return doc(db, 'users', userId, 'userGamification', 'data');
-};
-
 export const getUserGamification = async (userId: string): Promise<UserGamification> => {
-    const docRef = getGamificationDocRef(userId);
-    const docSnap = await getDoc(docRef);
-
-    if (docSnap.exists()) {
-        return docSnap.data() as UserGamification;
-    } else {
-        // Create a default gamification document for a new user
-        const defaultData: UserGamification = {
-            streakDays: 0,
-            level: 1,
-            badges: [],
-            lastUpdated: Timestamp.now(),
-        };
-        await setDoc(docRef, defaultData);
-        return defaultData;
-    }
+    const table = getSupabase().from('user_gamification');
+    // Cria a linha padrão no primeiro acesso, sem mexer em uma que já exista.
+    const { error: insertError } = await table.upsert({ user_id: userId }, { onConflict: 'user_id', ignoreDuplicates: true });
+    if (insertError) throw insertError;
+    const { data, error } = await getSupabase().from('user_gamification').select('*').eq('user_id', userId).single();
+    if (error) throw error;
+    return fromRow<UserGamification>(data);
 };
 
 export const updateUserStreak = async (userId: string) => {
     if (!userId) return;
 
-    const docRef = getGamificationDocRef(userId);
-    const gamificationData = await getUserGamification(userId);
-
+    const { streakDays, lastUpdated } = await getUserGamification(userId);
     const today = new Date();
-    const lastUpdatedDate = gamificationData.lastUpdated.toDate();
 
     // Do nothing if already updated today
-    if (isSameDay(today, lastUpdatedDate)) {
-        return;
-    }
+    if (isSameDay(today, lastUpdated)) return;
 
-    const yesterday = subDays(today, 1);
-    
-    let newStreakDays = gamificationData.streakDays;
-
-    if (isSameDay(yesterday, lastUpdatedDate)) {
-        // Continued streak
-        newStreakDays += 1;
-    } else {
-        // Streak is broken (more than 48h since last update), reset to 1
-        newStreakDays = 1;
-    }
-
-    await updateDoc(docRef, {
-        streakDays: newStreakDays,
-        lastUpdated: Timestamp.now(),
-    });
-
+    const continued = isSameDay(subDays(today, 1), lastUpdated);
+    const { error } = await getSupabase()
+        .from('user_gamification')
+        .update(toRow({ streakDays: continued ? streakDays + 1 : 1, lastUpdated: today }))
+        .eq('user_id', userId);
+    if (error) throw error;
 };

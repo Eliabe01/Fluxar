@@ -35,7 +35,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
-import { Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -100,13 +99,13 @@ export default function TransactionsPage() {
   
   const formatDate = (date: any) => {
     if (!date) return '';
-    const d = date instanceof Timestamp ? date.toDate() : new Date(date);
+    const d = new Date(date);
     return format(d, "dd/MM/yyyy", { locale: ptBR });
   };
 
   const formatTime = (date: any) => {
     if (!date) return '';
-    const d = date instanceof Timestamp ? date.toDate() : new Date(date);
+    const d = new Date(date);
     return format(d, "HH:mm", { locale: ptBR });
   };
 

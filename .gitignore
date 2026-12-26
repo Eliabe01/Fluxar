@@ -36,6 +36,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Firebase credentials
+# Credenciais antigas do Firebase
 service-account.json
 firebase-adminsdk-*.json

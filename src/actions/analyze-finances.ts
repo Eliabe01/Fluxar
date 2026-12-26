@@ -3,7 +3,7 @@
 import { requireUser } from '@/lib/server-auth';
 
 /**
- * Analisa as finanças do usuário usando Gemini API diretamente (sem Genkit).
+ * Analisa as finanças do usuário usando Gemini API.
  */
 
 export interface TransactionInput {
@@ -94,10 +94,10 @@ export type AnalyzeFinancesResponse =
   | { success: true; data: FinancialAnalysisOutput }
   | { success: false; error: string };
 
-export async function analyzeFinances(idToken: string, input: FinancialAnalysisInput): Promise<AnalyzeFinancesResponse> {
+export async function analyzeFinances(accessToken: string, input: FinancialAnalysisInput): Promise<AnalyzeFinancesResponse> {
   try {
     // Evita que qualquer pessoa use a chave do Gemini pelo endpoint da action.
-    await requireUser(idToken);
+    await requireUser(accessToken);
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return { success: false, error: 'A chave da API Gemini não está configurada no servidor (GEMINI_API_KEY).' };

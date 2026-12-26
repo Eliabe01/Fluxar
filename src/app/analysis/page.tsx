@@ -10,7 +10,7 @@ import { Lightbulb, Loader2, Sparkles, ThumbsUp, AlertTriangle, Wallet, PieChart
 import { getTransactionsForPeriod, type Transaction } from '@/services/transactions';
 import { getBudgets, type Budget } from '@/services/budgets';
 import { analyzeFinances, type FinancialAnalysisOutput } from '@/actions/analyze-finances';
-import { getIdTokenOrThrow } from '@/lib/client-auth';
+import { getAccessTokenOrThrow } from '@/lib/client-auth';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Label } from '@/components/ui/label';
@@ -36,13 +36,8 @@ const formatCurrency = (value: number) => {
 };
 
 export default function AnalysisPage() {
-  const { user, subscription } = useAuth();
+  const { user } = useAuth();
   // Considera ativo se tem assinatura ativa OU se tem um plano nas custom claims
-  const isSubscriptionActive =
-    subscription?.status === 'active' ||
-    subscription?.status === 'trialing' ||
-    (user?.plan && user.plan !== 'none');
-
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState<FinancialAnalysisOutput | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,31 +82,20 @@ export default function AnalysisPage() {
       }
 
       // Simplificar dados para a IA
-      const simplifiedTransactions = transactions.map(t => {
-        let isoDate = '';
-        if (t.date instanceof Date) {
-          isoDate = t.date.toISOString().split('T')[0];
-        } else if (t.date && typeof (t.date as any).toDate === 'function') {
-          isoDate = (t.date as any).toDate().toISOString().split('T')[0];
-        } else if (typeof t.date === 'string') {
-          isoDate = new Date(t.date).toISOString().split('T')[0];
-        }
-
-        return {
-          type: t.type,
-          amount: t.amount,
-          category: t.category,
-          description: t.description,
-          date: isoDate
-        };
-      });
+      const simplifiedTransactions = transactions.map(t => ({
+        type: t.type,
+        amount: t.amount,
+        category: t.category,
+        description: t.description,
+        date: format(t.date, 'yyyy-MM-dd'),
+      }));
       
       const userProfile = {
           riskProfile: riskProfile as 'conservative' | 'moderate' | 'aggressive',
           investmentKnowledge: investmentKnowledge as 'beginner' | 'intermediate' | 'advanced'
       }
 
-      const result = await analyzeFinances(await getIdTokenOrThrow(), { transactions: simplifiedTransactions, budgets, userProfile });
+      const result = await analyzeFinances(await getAccessTokenOrThrow(), { transactions: simplifiedTransactions, budgets, userProfile });
       
       if (result.success) {
         setAnalysis(result.data);
@@ -169,7 +153,7 @@ export default function AnalysisPage() {
                         </Select>
                     </div>
                     <div className="self-end">
-                         <Button onClick={handleGenerateAnalysis} disabled={loading || !isSubscriptionActive} className="w-full">
+                         <Button onClick={handleGenerateAnalysis} disabled={loading} className="w-full">
                             {loading ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

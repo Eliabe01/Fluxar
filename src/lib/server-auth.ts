@@ -1,29 +1,24 @@
-import { auth as adminAuth } from '@/lib/firebase-admin';
-import type { DecodedIdToken } from 'firebase-admin/auth';
+import { createClient, type User } from '@supabase/supabase-js';
 
 /**
- * Valida o ID token do Firebase enviado pelo cliente e devolve o usuário.
+ * Valida no Supabase o access token enviado pelo cliente e devolve o usuário.
  *
  * Toda server action recebe chamadas HTTP de qualquer pessoa, então o
  * usuário precisa vir do token verificado, nunca de um userId enviado pelo
  * navegador.
  */
-export async function requireUser(idToken: string | undefined | null): Promise<DecodedIdToken> {
-  if (!idToken) {
+export async function requireUser(accessToken: string | undefined | null): Promise<User> {
+  if (!accessToken) {
     throw new Error('Usuário não autenticado.');
   }
-  try {
-    return await adminAuth.verifyIdToken(idToken, true);
-  } catch {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } }
+  );
+  const { data, error } = await supabase.auth.getUser(accessToken);
+  if (error || !data.user) {
     throw new Error('Sessão inválida ou expirada. Entre novamente.');
   }
-}
-
-/** Igual a requireUser, mas exige a custom claim `admin`. */
-export async function requireAdmin(idToken: string | undefined | null): Promise<DecodedIdToken> {
-  const user = await requireUser(idToken);
-  if (user.admin !== true) {
-    throw new Error('Permissão negada.');
-  }
-  return user;
+  return data.user;
 }

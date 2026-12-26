@@ -35,8 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
-import { deleteUserAccount } from "@/ai/flows/delete-user-flow";
-import { getIdTokenOrThrow } from '@/lib/client-auth';
+import { deleteMyAccount } from "@/services/account";
 
 const deleteFormSchema = z.object({
   password: z.string().min(1, { message: "A senha é obrigatória." }),
@@ -65,8 +64,8 @@ export function DeleteAccountCard() {
       // 1. Reautenticar o usuário no cliente para segurança
       await reauthenticate(data.password);
       
-      // 2. Chamar a Server Action (Genkit Flow) para deletar os dados no backend
-      await deleteUserAccount({ idToken: await getIdTokenOrThrow() });
+      // 2. Apagar a conta e todos os dados
+      await deleteMyAccount(user.uid);
 
       toast({
         title: "Conta excluída",

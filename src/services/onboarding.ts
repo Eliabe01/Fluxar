@@ -1,25 +1,15 @@
-
-import { db } from '@/lib/firebase';
-import {
-    collection,
-    doc,
-    getDocs,
-    writeBatch,
-    Timestamp,
-    onSnapshot,
-    updateDoc
-} from 'firebase/firestore';
+import { listRows, notifyChange, toRow, watch } from '@/lib/db';
+import { getSupabase } from '@/lib/supabase';
 import { addBadge } from './badges';
 
 export interface OnboardingTask {
-    id: string;
     name: string;
     label: string;
     completed: boolean;
-    completedAt?: Timestamp;
+    completedAt?: Date;
 }
 
-const initialTasks: Omit<OnboardingTask, 'id' | 'completed' | 'completedAt'>[] = [
+const initialTasks: Pick<OnboardingTask, 'name' | 'label'>[] = [
     { name: 'add_fixed_income', label: 'Adicionar seu primeiro ganho fixo' },
     { name: 'add_first_expense', label: 'Registrar sua primeira despesa' },
     { name: 'explore_dashboard', label: 'Explorar o painel de controle' },
@@ -28,25 +18,11 @@ const initialTasks: Omit<OnboardingTask, 'id' | 'completed' | 'completedAt'>[] =
 
 export const initializeOnboardingTasks = async (userId: string) => {
     if (!userId) return;
-
-    const onboardingCollectionRef = collection(db, 'users', userId, 'onboarding');
-    const snapshot = await getDocs(onboardingCollectionRef);
-
-    // If the collection is not empty, it means onboarding has already been initialized.
-    if (!snapshot.empty) {
-        return;
-    }
-
-    const batch = writeBatch(db);
-    initialTasks.forEach(task => {
-        const docRef = doc(onboardingCollectionRef, task.name);
-        batch.set(docRef, {
-            ...task,
-            completed: false,
-        });
-    });
-
-    await batch.commit();
+    // Só insere as que faltam; as já concluídas ficam como estão.
+    const { error } = await getSupabase()
+        .from('onboarding_tasks')
+        .upsert(initialTasks.map((task) => ({ ...task, user_id: userId })), { onConflict: 'user_id,name', ignoreDuplicates: true });
+    if (error) throw error;
 };
 
 export const getOnboardingTasks = (userId: string, callback: (tasks: OnboardingTask[]) => void) => {
@@ -54,38 +30,29 @@ export const getOnboardingTasks = (userId: string, callback: (tasks: OnboardingT
         callback([]);
         return () => {};
     }
-
-    const onboardingCollectionRef = collection(db, 'users', userId, 'onboarding');
-    const unsubscribe = onSnapshot(onboardingCollectionRef, (snapshot) => {
-        const tasks: OnboardingTask[] = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-        } as OnboardingTask));
-        callback(tasks);
-    });
-
-    return unsubscribe;
+    return watch(
+        'onboarding_tasks',
+        () => listRows<OnboardingTask>('onboarding_tasks', { orderBy: 'name', ascending: true }),
+        callback
+    );
 };
 
 export const updateOnboardingTask = async (userId: string, taskName: string) => {
     if (!userId) return;
 
-    const taskRef = doc(db, 'users', userId, 'onboarding', taskName);
-    
-    // Check if task is already completed to avoid re-triggering
-    const taskDoc = await getDocs(collection(db, 'users', userId, 'onboarding'));
-    const task = taskDoc.docs.find(d => d.id === taskName)?.data() as OnboardingTask;
-    if(task.completed) return;
+    // O filtro por completed garante uma medalha só, mesmo com duas chamadas.
+    const { data, error } = await getSupabase()
+        .from('onboarding_tasks')
+        .update(toRow({ completed: true, completedAt: new Date() }))
+        .match({ user_id: userId, name: taskName, completed: false })
+        .select('label');
+    if (error) throw error;
+    if (data.length === 0) return;
+    notifyChange('onboarding_tasks');
 
-    await updateDoc(taskRef, {
-        completed: true,
-        completedAt: Timestamp.now(),
-    });
-
-    // Award a badge for completing the task
     await addBadge(userId, {
         name: taskName,
-        label: `Completou: ${task.label}`,
-        awardedAt: Timestamp.now(),
+        label: `Completou: ${data[0].label}`,
+        awardedAt: new Date(),
     });
 };

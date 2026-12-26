@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Timestamp } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +86,7 @@ export default function BankDetailPage() {
   // Receitas e despesas do mês atual
   const now = new Date();
   const monthTransactions = transactions.filter((t) => {
-    const date = t.date instanceof Timestamp ? t.date.toDate() : new Date(t.date);
+    const date = t.date;
     return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
   });
   const monthIncome = monthTransactions.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
@@ -205,7 +204,7 @@ export default function BankDetailPage() {
           ) : (
             <div className="space-y-2">
               {transactions.map((txn) => {
-                const date = txn.date instanceof Timestamp ? txn.date.toDate() : new Date(txn.date);
+                const date = txn.date;
                 return (
                   <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-accent/50 transition-colors group">
                     <div className="flex items-center gap-3">

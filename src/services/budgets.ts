@@ -1,5 +1,4 @@
-import { db } from '@/lib/firebase';
-import { collection, addDoc, query, onSnapshot, doc, deleteDoc, where, getDocs, updateDoc } from 'firebase/firestore';
+import { deleteRow, insertRow, listRows, updateRow, watch } from '@/lib/db';
 
 export interface Budget {
     id: string;
@@ -10,21 +9,16 @@ export interface Budget {
 
 export type NewBudget = Omit<Budget, 'id'>;
 
+const listBudgets = (match: Record<string, string>) =>
+    listRows<Budget>('budgets', { match, orderBy: 'category', ascending: true });
+
 // Check if a budget for the category and month already exists
 export const checkBudgetExists = async (userId: string, category: string, month: string): Promise<boolean> => {
-    const q = query(
-        collection(db, 'users', userId, 'budgets'),
-        where('category', '==', category),
-        where('month', '==', month)
-    );
-    const querySnapshot = await getDocs(q);
-    return !querySnapshot.empty;
+    return (await listBudgets({ category, month })).length > 0;
 };
 
 export const addBudget = async (userId: string, budget: NewBudget) => {
-    if (!userId) {
-        throw new Error("Usuário não autenticado.");
-    }
+    if (!userId) throw new Error("Usuário não autenticado.");
     const exists = await checkBudgetExists(userId, budget.category, budget.month);
     if (exists) {
         const categoryLabels: { [key: string]: string } = {
@@ -40,13 +34,12 @@ export const addBudget = async (userId: string, budget: NewBudget) => {
         };
         throw new Error(`Já existe um orçamento para a categoria "${categoryLabels[budget.category] || budget.category}" neste mês.`);
     }
-    await addDoc(collection(db, 'users', userId, 'budgets'), budget);
+    await insertRow('budgets', budget);
 };
 
 export const updateBudget = async (userId: string, budgetId: string, data: Partial<Omit<Budget, 'id' | 'month'>>) => {
     if (!userId) throw new Error("Usuário não autenticado.");
-    const docRef = doc(db, 'users', userId, 'budgets', budgetId);
-    await updateDoc(docRef, data);
+    await updateRow('budgets', budgetId, data);
 };
 
 export const getBudgets = (userId: string, month: string, callback: (budgets: Budget[]) => void) => {
@@ -54,27 +47,10 @@ export const getBudgets = (userId: string, month: string, callback: (budgets: Bu
         callback([]);
         return () => {};
     }
-    const q = query(
-        collection(db, 'users', userId, 'budgets'),
-        where('month', '==', month)
-    );
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const budgets: Budget[] = [];
-        querySnapshot.forEach((doc) => {
-            budgets.push({ id: doc.id, ...doc.data() } as Budget);
-        });
-        callback(budgets);
-    }, (error) => {
-        console.error("Erro ao buscar orçamentos: ", error);
-        callback([]);
-    });
-
-    return unsubscribe;
+    return watch('budgets', () => listBudgets({ month }), callback);
 };
 
 export const deleteBudget = async (userId: string, budgetId: string) => {
-    if (!userId) {
-        throw new Error("Usuário não autenticado.");
-    }
-    await deleteDoc(doc(db, 'users', userId, 'budgets', budgetId));
+    if (!userId) throw new Error("Usuário não autenticado.");
+    await deleteRow('budgets', budgetId);
 };

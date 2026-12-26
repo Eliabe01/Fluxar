@@ -18,10 +18,8 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { db } from "@/lib/firebase";
-import { collection, query, orderBy, limit, onSnapshot, Timestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Transaction } from "@/services/transactions";
+import { getRecentTransactions, type Transaction } from "@/services/transactions";
 import { useAuth } from "@/lib/auth";
 
 const categoryIcons: { [key: string]: React.ElementType } = {
@@ -44,16 +42,8 @@ export function RecentTransactions() {
       return;
     };
 
-    const q = query(collection(db, "users", user.uid, "transactions"), orderBy("date", "desc"), limit(5));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const transactionsData: Transaction[] = [];
-      querySnapshot.forEach((doc) => {
-        transactionsData.push({ id: doc.id, ...doc.data() } as Transaction);
-      });
-      setTransactions(transactionsData);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching transactions: ", error);
+    const unsubscribe = getRecentTransactions(user.uid, 5, (data) => {
+      setTransactions(data);
       setLoading(false);
     });
 
@@ -62,9 +52,6 @@ export function RecentTransactions() {
 
   const formatDate = (date: any) => {
     if (!date) return '';
-    if (date instanceof Timestamp) {
-      return date.toDate().toLocaleDateString('pt-BR');
-    }
     return new Date(date).toLocaleDateString('pt-BR');
   };
 
