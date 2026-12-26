@@ -2,6 +2,7 @@
 'use server';
 
 import { db as adminDb } from '@/lib/firebase-admin';
+import { requireUser } from '@/lib/server-auth';
 
 // Helper function to delete all documents in a collection or subcollection
 const deleteCollection = async (path: string) => {
@@ -21,10 +22,9 @@ const deleteCollection = async (path: string) => {
 };
 
 
-export const resetUserData = async (userId: string) => {
-    if (!userId) {
-        throw new Error("Usuário não autenticado.");
-    }
+// O usuário só pode zerar os próprios dados: o uid vem do token verificado.
+export const resetUserData = async (idToken: string) => {
+    const { uid: userId } = await requireUser(idToken);
 
     // Collections to delete
     const collectionsToDelete = ['transactions', 'fixedIncomes', 'extraIncomes', 'installments', 'budgets', 'fixedExpenses', 'creditCards', 'bills', 'dreams', 'userGamification', 'historicoPagamentos'];

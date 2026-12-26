@@ -11,6 +11,7 @@ import { Loader2, CheckCircle, XCircle, AlertTriangle, PauseCircle, Info } from 
 import { useToast } from '@/hooks/use-toast';
 import { createCustomerPortalSession } from '@/ai/flows/customer-portal-flow';
 import { updateSubscriptionMethod, cancelSubscription } from '@/ai/flows/subscription-management-flow';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 import { format } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -47,8 +48,7 @@ export function SubscriptionCard() {
     setIsManaging(true);
     try {
       const { portalUrl } = await createCustomerPortalSession({
-        userId: user.uid,
-        userEmail: user.email,
+        idToken: await getIdTokenOrThrow(),
       });
       router.push(portalUrl);
     } catch (error) {
@@ -63,7 +63,7 @@ export function SubscriptionCard() {
       const newMethod = enabled ? 'charge_automatically' : 'send_invoice';
       setIsUpdatingMethod(true);
       try {
-          await updateSubscriptionMethod({ subscriptionId: subscription.id, collectionMethod: newMethod });
+          await updateSubscriptionMethod({ idToken: await getIdTokenOrThrow(), subscriptionId: subscription.id, collectionMethod: newMethod });
           toast({ title: "Sucesso!", description: "Método de cobrança atualizado." });
       } catch (error) {
           toast({ variant: "destructive", title: "Erro", description: "Não foi possível atualizar o método de cobrança." });
@@ -76,7 +76,7 @@ export function SubscriptionCard() {
     if (!subscription || !user) return;
     setIsCanceling(true);
     try {
-        await cancelSubscription({ subscriptionId: subscription.id, userId: user.uid });
+        await cancelSubscription({ idToken: await getIdTokenOrThrow(), subscriptionId: subscription.id });
         toast({ title: "Cancelamento solicitado", description: "Sua assinatura será cancelada no final do período de cobrança atual." });
     } catch(error: any) {
         toast({ variant: "destructive", title: "Erro", description: error.message || "Não foi possível cancelar a assinatura." });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { createSubscriptionCheckout } from '@/ai/flows/create-checkout-flow';
+import { getIdTokenOrThrow } from '@/lib/client-auth';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Check, Loader2, CreditCard, QrCode } from "lucide-react";
@@ -89,9 +90,8 @@ export function PricingSection() {
     setLoading(collectionMethod);
     try {
       const { checkoutUrl } = await createSubscriptionCheckout({
+        idToken: await getIdTokenOrThrow(),
         plan,
-        userId: user.uid,
-        userEmail: user.email,
         collectionMethod,
       });
       

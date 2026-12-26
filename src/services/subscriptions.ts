@@ -1,5 +1,4 @@
 
-'use server';
 
 import { Timestamp } from 'firebase/firestore';
 import { db as adminDb, auth as adminAuth } from '@/lib/firebase-admin';

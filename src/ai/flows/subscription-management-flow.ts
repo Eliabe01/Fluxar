@@ -12,6 +12,7 @@ import { z } from 'genkit';
 import type Stripe from 'stripe';
 import { updateUserSubscription, getUserSubscription } from '@/services/subscriptions';
 import { auth as adminAuth } from '@/lib/firebase-admin';
+import { requireUser } from '@/lib/server-auth';
 
 // Define o schema para a entrada de atualização de método
 const UpdateMethodInputSchema = z.object({
@@ -43,19 +44,43 @@ const getStripeInstance = async () => {
 };
 
 
+// Garante que a assinatura do Stripe pertence ao usuário autenticado.
+const assertStripeSubscriptionOwner = async (subscriptionId: string, uid: string) => {
+    const stripe = await getStripeInstance();
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (subscription.metadata.firebaseUserId !== uid) {
+        throw new Error('Permissão negada.');
+    }
+};
+
 // Função exportada para atualizar o método de cobrança
-export async function updateSubscriptionMethod(input: UpdateMethodInput): Promise<void> {
-  return updateSubscriptionMethodFlow(input);
+export async function updateSubscriptionMethod(input: { idToken: string } & UpdateMethodInput): Promise<void> {
+  const { uid } = await requireUser(input.idToken);
+  await assertStripeSubscriptionOwner(input.subscriptionId, uid);
+  return updateSubscriptionMethodFlow({ subscriptionId: input.subscriptionId, collectionMethod: input.collectionMethod });
 }
 
 // Função exportada para cancelar a assinatura
-export async function cancelSubscription(input: CancelSubscriptionInput): Promise<Stripe.Subscription | void> {
-  return cancelSubscriptionFlow(input);
+export async function cancelSubscription(input: { idToken: string; subscriptionId: string }): Promise<Stripe.Subscription | void> {
+  const { uid } = await requireUser(input.idToken);
+  // O flow confere o dono: assinaturas pix- são lidas em users/{uid}, as do Stripe pelo metadata.
+  return cancelSubscriptionFlow({ subscriptionId: input.subscriptionId, userId: uid });
 }
 
 // Função exportada para mudar o plano
-export async function changeSubscriptionPlan(input: ChangePlanInput): Promise<Stripe.Subscription> {
-    return changeSubscriptionPlanFlow(input);
+export async function changeSubscriptionPlan(input: { idToken: string } & ChangePlanInput): Promise<Stripe.Subscription> {
+    const { uid } = await requireUser(input.idToken);
+    // Só aceita os preços dos planos configurados, nunca um price ID qualquer da conta Stripe.
+    const allowedPriceIds = [
+        process.env.STRIPE_PRICE_ID_BRONZE,
+        process.env.STRIPE_PRICE_ID_PRATA,
+        process.env.STRIPE_PRICE_ID_OURO,
+    ].filter(Boolean);
+    if (!allowedPriceIds.includes(input.newPriceId)) {
+        throw new Error('Plano inválido.');
+    }
+    await assertStripeSubscriptionOwner(input.subscriptionId, uid);
+    return changeSubscriptionPlanFlow({ subscriptionId: input.subscriptionId, newPriceId: input.newPriceId });
 }
 
 
